@@ -457,3 +457,199 @@ render() {
 **Author:** Rewant Agrawal  
 **Date:** March 5, 2026  
 **Course:** CSE250 - Database Management Systems
+
+---
+
+## Application to CSE250-TextileQuotation Project
+
+### Current Project Status
+
+The **Textile Quotation System** currently uses:
+- **Backend**: Node.js with Express (traditional setup)
+- **Frontend**: Basic HTML, CSS, and vanilla JavaScript
+- **Database**: MariaDB with connection pooling
+- **Module System**: CommonJS for backend, no modules in frontend
+
+### How ES Modules Apply to This Project
+
+#### Backend Implementation
+
+The project's `package.json` includes `"type": "module"`, which enables ES Module syntax in Node.js. This means:
+
+**Current backend/server.js uses ES Modules:**
+```javascript
+import express from 'express';
+import cors from 'cors';
+import pool from './db.js';  // Must include .js extension
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+app.get('/api/products', async (req, res) => {
+  const conn = await pool.getConnection();
+  const rows = await conn.query("SELECT * FROM products");
+  res.json(rows);
+});
+```
+
+**Benefits for the Textile Quotation System:**
+- Clean, modern syntax for imports
+- Better code organization across backend modules
+- Consistent with modern JavaScript standards
+- Easier to maintain and understand
+
+#### Frontend Enhancement Opportunities
+
+The frontend `index.html` currently uses:
+```html
+<script src="main.js"></script>
+```
+
+**Should be updated to:**
+```html
+<script type="module" src="main.js"></script>
+```
+
+**Example: Modularizing Frontend Code**
+
+**frontend/api/products.js:**
+```javascript
+export async function fetchProducts() {
+  const response = await fetch('http://localhost:5000/api/products');
+  return await response.json();
+}
+
+export async function createQuotation(quotationData) {
+  const response = await fetch('http://localhost:5000/api/create-quotation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(quotationData)
+  });
+  return await response.json();
+}
+```
+
+**frontend/components/ProductList.js:**
+```javascript
+import { fetchProducts } from '../api/products.js';
+
+export class ProductList {
+  constructor(containerId) {
+    this.container = document.getElementById(containerId);
+  }
+
+  async render() {
+    const products = await fetchProducts();
+    this.container.innerHTML = products.map(product => `
+      <div class="product-card">
+        <h3>${product.name}</h3>
+        <p>Type: ${product.type}</p>
+        <p>Price: $${product.price}</p>
+      </div>
+    `).join('');
+  }
+}
+```
+
+**frontend/main.js:**
+```javascript
+import { ProductList } from './components/ProductList.js';
+
+const productList = new ProductList('product-container');
+productList.render();
+```
+
+### Migrating to Vite (Future Enhancement)
+
+If the Textile Quotation System were migrated to Vite:
+
+**1. Setup:**
+```bash
+cd frontend
+npm create vite@latest . -- --template vanilla
+npm install
+```
+
+**2. Benefits:**
+- **Instant server start** instead of manual refresh
+- **Hot Module Replacement** - see changes immediately
+- **Automatic ES Module handling** - no manual script tags
+- **Optimized production builds** with code splitting
+- **Better development experience** with fast refresh
+
+**3. Project Structure with Vite:**
+```
+CSE250-TextileQuotation/
+├── backend/
+│   ├── server.js
+│   ├── db.js
+│   └── .env
+├── frontend/
+│   ├── index.html
+│   ├── main.js
+│   ├── vite.config.js
+│   ├── src/
+│   │   ├── api/
+│   │   │   └── quotations.js
+│   │   ├── components/
+│   │   │   ├── ProductList.js
+│   │   │   ├── QuotationForm.js
+│   │   │   └── CustomerForm.js
+│   │   └── styles/
+│   │       └── main.css
+│   └── package.json
+└── package.json
+```
+
+**4. Development Workflow:**
+```bash
+# Terminal 1 - Backend
+cd backend
+node server.js
+
+# Terminal 2 - Frontend with Vite
+cd frontend
+npm run dev
+```
+
+Vite would serve the frontend on `http://localhost:5173` with instant updates, while the backend API runs on `http://localhost:5000`.
+
+### Practical Implementation Steps
+
+**Phase 1: Add ES Modules to Frontend (Current Project)**
+1. Update `index.html` to use `<script type="module">`
+2. Create modular JavaScript files:
+   - `api/products.js` - API calls
+   - `components/` - Reusable UI components
+   - `utils/` - Helper functions
+3. Use `import`/`export` in `main.js`
+
+**Phase 2: Optional Vite Migration**
+1. Install Vite in the frontend directory
+2. Configure `vite.config.js` for proxy to backend
+3. Restructure frontend with Vite conventions
+4. Enjoy faster development with HMR
+
+### Connection to Course Learning
+
+This tutorial demonstrates:
+- **Modern JavaScript practices** applicable to CSE250 project
+- **Code organization** principles for database-driven applications
+- **Frontend-backend separation** with clean module boundaries
+- **Scalability** - ES Modules make it easy to add features
+- **Industry standards** - skills used in professional web development
+
+### Summary
+
+The **ES Modules and Vite** concepts directly apply to the Textile Quotation System:
+- Backend already uses ES Modules (enabled by `"type": "module"`)
+- Frontend can be enhanced with ES Modules for better organization
+- Vite offers optional future enhancement for development speed
+- Principles learned apply to maintaining and scaling the project
+
+Understanding these concepts prepares you for:
+- Adding new features to the quotation system
+- Maintaining clean, modular code
+- Implementing modern frontend frameworks (React, Vue, etc.)
+- Professional web development practices
