@@ -84,7 +84,6 @@ npm install express mariadb cors dotenv
 ## Step 3 — Install Dependencies
 
 ```bash
-cd backend
 npm install
 ```
 
@@ -128,7 +127,6 @@ PORT=5000
 ## Step 6 — Start the Server
 
 ```bash
-cd backend
 npm start
 ```
 
