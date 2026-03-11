@@ -1,233 +1,117 @@
 # Database Design
 
-The Textile Quotation System database is designed to manage customers, textile products, quotations, and the items included in each quotation. The schema follows a **relational database structure** to ensure data integrity, scalability, and efficient querying.
-
-The database consists of four main tables:
-
-- `customers`
-- `products`
-- `quotations`
-- `quotation_items`
-
-These tables are connected using **primary keys and foreign key relationships** to maintain consistency between related data.
+This page explains every decision made in the database design of the Textile Quotation System.
 
 ---
 
-# 1. Customers Table
+## Why MariaDB?
 
-The `customers` table stores information about clients who request textile quotations.
+MariaDB is a relational database — meaning data is stored in structured tables with defined relationships between them. It was chosen because:
 
-## Structure
-
-| Column | Data Type | Description |
-|------|------|------|
-| customer_id | INT (Auto Increment, Primary Key) | Unique identifier for each customer |
-| customer_name | VARCHAR(150) | Name of the customer or company |
-| contact_phone | VARCHAR(20) | Customer contact number |
-| email | VARCHAR(100) | Customer email address |
-
-## Design Decisions
-
-### Primary Key (`customer_id`)
-
-- Uses `INT AUTO_INCREMENT` to uniquely identify each customer.
-- Auto-increment ensures each customer receives a unique ID without manual assignment.
-
-### `customer_name` (VARCHAR 150)
-
-- Allows storage of long company or individual names.
-- `NOT NULL` constraint ensures every record must have a customer name.
-
-### `contact_phone` (VARCHAR 20)
-
-Phone numbers are stored as text rather than integers because they may contain:
-
-- country codes (`+91`)
-- spaces or formatting characters.
-
-### `email` (VARCHAR 100)
-
-Allows storing customer email for communication or sending quotations.
-
-## Entity Role
-
-This table acts as the **source entity for quotations**, meaning each quotation is linked to a specific customer.
-
-Relationship:
-
-```
-Customers (1) ---- (Many) Quotations
-```
-
-One customer can have **multiple quotations**.
+- It is open source and free
+- It is fully compatible with MySQL syntax
+- It works well with Node.js via the `mariadb` npm package
+- It supports transactions which are critical for quotation generation
 
 ---
 
-# 2. Products Table
-
-The `products` table stores information about textile products available for quotation.
-
-## Structure
-
-| Column | Data Type | Description |
-|------|------|------|
-| product_id | INT (Auto Increment, Primary Key) | Unique identifier for each product |
-| product_name | VARCHAR(150) | Name of the textile product |
-| category | ENUM ('Suiting','Shirting') | Type of textile category |
-| base_price | DECIMAL(10,2) | Default base price of the product |
-
-## Design Decisions
-
-### `product_id`
-
-Auto-incremented primary key used to uniquely identify each textile product.
-
-### `product_name` (VARCHAR 150)
-
-Stores product names such as:
-
-- Cotton Shirting
-- Premium Suiting Fabric
-- Linen Blend
-
-### `category` (ENUM)
-
-Restricts product categories to predefined values:
-
-- `Suiting`
-- `Shirting`
-
-This ensures **data consistency** by preventing invalid categories.
-
-### `base_price` (DECIMAL 10,2)
-
-- Used for storing monetary values.
-- `DECIMAL(10,2)` ensures precision for financial calculations.
-- Allows values up to **99,999,999.99**.
-
-## Entity Role
-
-This table acts as the **product catalog** for the quotation system.
-
-Relationship:
-
+## Database Name
 ```
-Products (1) ---- (Many) Quotation Items
+kt_impex
 ```
 
-A product can appear in **multiple quotations**.
+Named after the business — KT Impex (textile import and export).
 
 ---
 
-# 3. Quotations Table
+## Tables
 
-The `quotations` table represents a quotation created for a specific customer.
+### 1. `customers`
 
-## Structure
+Stores every customer who submits an enquiry.
 
-| Column | Data Type | Description |
-|------|------|------|
-| quotation_id | INT (Auto Increment, Primary Key) | Unique quotation identifier |
-| customer_id | INT (Foreign Key) | Customer who requested the quotation |
-| total_amount | DECIMAL(15,2) | Total price of the quotation |
-| created_at | TIMESTAMP | Date and time when quotation was created |
+| Column | Data Type | Constraint | Why |
+|---|---|---|---|
+| `customer_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each customer |
+| `customer_name` | VARCHAR(150) | NOT NULL | Every customer must have a name |
+| `contact_phone` | VARCHAR(20) | NULL allowed | Phone is optional |
+| `email` | VARCHAR(100) | NULL allowed | Email is optional |
 
-## Design Decisions
-
-### `quotation_id`
-
-- Unique identifier for each quotation.
-- Auto-increment simplifies quotation creation.
-
-### `customer_id` (Foreign Key)
-
-- Links the quotation to a record in the `customers` table.
-- Enforces **referential integrity** ensuring quotations cannot exist without valid customers.
-
-### `total_amount` (DECIMAL 15,2)
-
-- Stores the final calculated value of the quotation.
-- Larger precision `(15,2)` supports large bulk orders.
-
-### `created_at` (TIMESTAMP)
-
-Automatically stores the date and time when the quotation is created using `CURRENT_TIMESTAMP`.
-
-## Entity Role
-
-This table acts as the **central transactional table** of the system.
-
-Relationship:
-
-```
-Customers (1) ---- (Many) Quotations
-Quotations (1) ---- (Many) Quotation Items
-```
-
-One quotation may contain **multiple items/products**.
+> `contact_phone` is VARCHAR not INT because phone numbers can start with 0 and may contain country codes like +91.
 
 ---
 
-# 4. Quotation Items Table
+### 2. `products`
 
-The `quotation_items` table stores individual product entries inside a quotation.
+Stores the textile product catalogue.
 
-## Structure
+| Column | Data Type | Constraint | Why |
+|---|---|---|---|
+| `product_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each product |
+| `product_name` | VARCHAR(150) | NOT NULL | Every product must have a name |
+| `category` | ENUM('Suiting','Shirting') | NOT NULL | Only two valid categories in KT Impex |
+| `base_price` | DECIMAL(10,2) | NOT NULL | Price per metre, cannot be null |
 
-| Column | Data Type | Description |
-|------|------|------|
-| item_id | INT (Auto Increment, Primary Key) | Unique identifier for each quotation item |
-| quotation_id | INT (Foreign Key) | Reference to the quotation |
-| product_id | INT (Foreign Key) | Product included in the quotation |
-| quantity | DECIMAL(10,2) | Quantity of fabric ordered |
-| unit_price_at_time | DECIMAL(10,2) | Price of product at time of quotation |
+> `DECIMAL(10,2)` is used instead of FLOAT because FLOAT has rounding errors with money. DECIMAL stores exact values — critical for financial data.
 
-## Design Decisions
+> `ENUM` is used for category so only valid values can be inserted — prevents data entry errors.
 
-### `item_id`
+---
 
-Unique identifier for each product entry within a quotation.
+### 3. `quotations`
 
-### `quotation_id` (Foreign Key)
+Stores the quotation header — one row per quotation.
 
-Links the item to a quotation in the `quotations` table.
+| Column | Data Type | Constraint | Why |
+|---|---|---|---|
+| `quotation_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each quotation |
+| `customer_id` | INT | FOREIGN KEY → customers | Links quotation to a customer |
+| `total_amount` | DECIMAL(15,2) | DEFAULT 0.00 | Sum of all line items |
+| `created_at` | TIMESTAMP | DEFAULT NOW() | Automatically records when quotation was created |
 
-### `product_id` (Foreign Key)
+> `FOREIGN KEY` on `customer_id` ensures you cannot create a quotation for a customer that does not exist — enforces referential integrity.
 
-Links the item to a product in the `products` table.
+---
 
-### `quantity` (DECIMAL 10,2)
+### 4. `quotation_items`
 
-Allows fractional quantities if needed (e.g., meters of fabric).
+Junction table that links quotations to products. One quotation can have many products.
 
-### `unit_price_at_time`
+| Column | Data Type | Constraint | Why |
+|---|---|---|---|
+| `item_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each line item |
+| `quotation_id` | INT | FOREIGN KEY → quotations | Links item to its quotation |
+| `product_id` | INT | FOREIGN KEY → products | Links item to its product |
+| `quantity` | DECIMAL(10,2) | NULL allowed | Quantity in metres — decimal because fabric is measured in fractions |
+| `unit_price_at_time` | DECIMAL(10,2) | NULL allowed | Price snapshot at time of quote |
 
-Stores the price of the product **at the time the quotation was created**.
+> `unit_price_at_time` is the most important design decision. It copies the product's base price at the time the quotation is created. This means if a product price changes in the future, old quotations are not affected — which is critical for billing accuracy.
 
-This is important because **product prices may change in the future**.
+---
+
+## Relationships
+```
+customers (1) ──── (many) quotations (1) ──── (many) quotation_items (many) ──── (1) products
+```
+
+- One customer can have many quotations
+- One quotation can have many quotation items
+- Each quotation item belongs to one product
+- `quotation_items` is a junction table resolving the many-to-many relationship between quotations and products
 
 ---
 
 ## Indexes
+```sql
+INDEX customer_id ON quotations
+INDEX quotation_id ON quotation_items
+INDEX product_id ON quotation_items
+```
 
-Indexes are created on:
-
-- `quotation_id`
-- `product_id`
-
-These indexes improve **query performance**, especially when retrieving items belonging to a quotation or filtering by product.
+Indexes are added on all foreign key columns to speed up JOIN queries when fetching quotation details.
 
 ---
 
-## Entity Role
+## ERD
 
-This table acts as a **junction table** that resolves the many-to-many relationship between quotations and products.
-
-Relationship:
-
-```
-Quotations (1) ---- (Many) Quotation Items
-Products   (1) ---- (Many) Quotation Items
-```
-
-Thus creating an effective **many-to-many relationship between quotations and products**.
+![ERD](https://raw.githubusercontent.com/Rewant1908/CSE250-TextileQuotation/main/database/erd.png)
