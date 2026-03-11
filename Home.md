@@ -1,13 +1,11 @@
-# Textile Quotation System
+Welcome to the Textile Quotation System wiki:
 
-Welcome to the Textile Quotation System wiki.
+[Installation](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Installation)
 
-1. [Installation](./Installation.md)
+[Node JS](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Node-JS)
 
-2. [Node-JS.md](./Node-JS.md)
+[Database](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Database)
 
-3. [Database.md](./Database.md)
+[Prompts](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Prompts)
 
-4. [Prompts.md](./Prompts.md)
-
-5. [ES-Modules-and-Vite-Framework.md](./ES-Modules-and-Vite-Framework.md)
+[ES Modules and Vite Framework](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/ES-Modules-and-Vite-Framework)
