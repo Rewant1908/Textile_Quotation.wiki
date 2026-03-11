@@ -2,7 +2,7 @@
 
 Welcome to the Textile Quotation System wiki.
 
-1. [Installation](Installation.md)
+1. [Installation](./Installation.md)
 
 2. [Node-JS.md](./Node-JS.md)
 
