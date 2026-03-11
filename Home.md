@@ -1,11 +1,11 @@
 Welcome to the Textile Quotation System wiki.
 
-[Installation](https://www.perplexity.ai/search/Installation)
+[Installation](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Installation)
 
-[Node JS](https://www.perplexity.ai/search/Node-JS)
+[Node JS](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Node-JS)
 
-[Database](https://www.perplexity.ai/search/Database)
+[Database](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Database)
 
-[Prompts](https://www.perplexity.ai/search/Prompts)
+[Prompts](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Prompts)
 
-[ES Modules and Vite Framework](https://www.perplexity.ai/search/ES-Modules-and-Vite-Framework)
+[ES Modules and Vite Framework](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/ES-Modules-and-Vite-Framework)
