@@ -86,9 +86,7 @@ This allows us to organize UI code into separate modules like `api/products.js`,
 
 ## What is Vite?
 
-Vite is a modern frontend build tool created by Evan You (creator of Vue.js) that focuses on fast development and optimized production builds. The name "Vite" means "fast" in French.
-
-Traditional bundlers like Webpack bundle **all** your files before starting the dev server, which becomes slow as the project grows. Vite avoids this during development.
+Vite is a development build tool and dev server used during application development created by Evan You (creator of Vue.js) that focuses on fast development and optimized production builds. The name "Vite" means "fast" in French.  Its purpose is to bundle frontend files (HTML, CSS, JS), enable hot module replacement, and make development fast. It is not designed to handle real-world traffic, security hardening, logging, load balancing, or scalability. Traditional bundlers like Webpack bundle **all** your files before starting the dev server, which becomes slow as the project grows. Vite avoids this during development.
 
 ---
 
