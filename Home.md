@@ -1,13 +1,11 @@
-# Textile Quotation System
-
 Welcome to the Textile Quotation System wiki.
 
-1. [Installation](./Installation.md)
+[Installation](https://www.perplexity.ai/search/Installation)
 
-2. [Node-JS.md](./Node-JS.md)
+[Node JS](https://www.perplexity.ai/search/Node-JS)
 
-3. [Database.md](./Database.md)
+[Database](https://www.perplexity.ai/search/Database)
 
-4. [Prompts.md](./Prompts.md)
+[Prompts](https://www.perplexity.ai/search/Prompts)
 
-5. [ES-Modules-and-Vite-Framework.md](./ES-Modules-and-Vite-Framework.md)
+[ES Modules and Vite Framework](https://www.perplexity.ai/search/ES-Modules-and-Vite-Framework)
