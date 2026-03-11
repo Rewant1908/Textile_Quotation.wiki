@@ -1,4 +1,4 @@
-Welcome to the Textile Quotation System wiki.
+Welcome to the Textile Quotation System wiki:
 
 [Installation](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Installation)
 
