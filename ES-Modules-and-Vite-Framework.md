@@ -1,7 +1,6 @@
 # ES Modules and Vite Framework
 
-**Course:** CSE250 – Database Management Systems  
-**Author:** Rewant Agrawal  
+**Course:** CSE250 – Database Management Systems    
 **Date:** March 5, 2026  
 
 ---
