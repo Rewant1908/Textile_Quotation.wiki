@@ -1,7 +1,5 @@
 # SQL Queries and Joins
 
-Course: CSE250 – Database Management Systems
-
 This page documents every SQL query used in the Textile Quotation System, with a focus on JOIN operations — the core DBMS requirement of this project.
 
 ---
