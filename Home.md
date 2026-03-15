@@ -15,6 +15,8 @@ This wiki contains detailed documentation explaining every part of the project i
 | [Node JS](Node-JS) | Backend architecture, Express, endpoints, transactions, error handling |
 | [ES Modules and Vite Framework](ES-Modules-and-Vite-Framework) | What ES modules are and why they are used in this project |
 | [SQL Queries and Joins](SQL-Queries-and-Joins) | All JOIN queries explained with SQL, breakdown tables, sample output, and schema relationships |
+| [Frontend — React & Vite](Frontend — React-&-Vite) | React components, fetch() flow, folder structure, component breakdown |
+| [Security](Security) | CORS, input validation, item sanitization, SQL injection prevention, transaction rollback |
 
 ---
 
