@@ -24,10 +24,14 @@ This wiki contains detailed documentation explaining every part of the project i
 
 The system replaces manual textile quotation methods with a web application that:
 
-1. Registers customers via an enquiry form
-2. Maintains a product catalogue with base prices
-3. Generates multi-item quotations with GST calculated automatically
-4. Stores a price snapshot at time of quote so old quotations are never affected by price changes
+1. Requires users to sign up and log in before accessing any feature
+2. Provides role-based dashboards — admin and registered user see completely different interfaces
+3. Registers customers via an enquiry form
+4. Maintains a product catalogue with base prices managed by the admin
+5. Generates multi-item quotations with GST calculated automatically, linked to the logged-in user
+6. Stores a price snapshot at time of quote so old quotations are never affected by price changes
+7. Allows admin to accept or decline quotations with a mandatory decline reason
+8. Shows each user only their own quotation history, with live status updates
 
 ---
 
@@ -36,5 +40,4 @@ The system replaces manual textile quotation methods with a web application that
 - **Course**: CSE250 – Database Management Systems
 - **Business**: KT Impex (Textile Import & Export)
 - **Database**: kt_impex
-- **Repository**: https://github.com/Rewant1908/CSE250-TextileQuotation
-
+- **Repository**: [https://github.com/Rewant1908/CSE250-TextileQuotation](https://github.com/Rewant1908/CSE250-TextileQuotation)
