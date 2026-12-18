@@ -1,94 +1,32 @@
-# Security
+# Security, RBAC, Multi-Tenancy & Audit Controls
 
-## Overview
-
-Although this is a course project, security best practices have been
-implemented across the backend to demonstrate real-world awareness.
+KT Impex enforces defense-in-depth across JWT authentication, route-level RBAC, AI tool authorization, multi-tenant SQL partitioning, and immutable audit logging.
 
 ---
 
-## 1. CORS Restriction
+## 1. Multi-Tenant Isolation (`organization_id`)
 
-**What is CORS?**
-Cross-Origin Resource Sharing (CORS) controls which origins (domains)
-are allowed to call the API.
-
-**Before (insecure):**
-```js
-app.use(cors()); // allowed ALL origins
-```
-
-**After (secure):**
-```js
-app.use(cors({
-  origin: ['http://localhost:5000', 'http://127.0.0.1:5500', 'null'],
-  methods: ['GET', 'POST']
-}));
-```
-
-Only the local frontend can call the API. External websites cannot.
+- **Authenticated Tenant Resolution:** `tenantMiddleware.js` derives `organization_id` from the signed JWT (`org_id`) rather than trusting client-supplied body parameters.
+- **IDOR Prevention:** Every `SELECT`, `UPDATE`, `DELETE`, `JOIN`, and `FOR UPDATE` query scopes by `organization_id = ?`. Cross-tenant lookups return `404` or `403` without revealing whether the foreign ID exists.
+- **Cache & Memory Partitioning:** Redis keys use `t:{orgId}:...` prefixes (`cacheMiddleware.js`, `cacheInvalidation.js`), and `agent_memories` records partition by `organization_id`.
 
 ---
 
-## 2. Input Validation on `/api/enquiry`
+## 2. Role-Based Access Control (`PERMISSION_ROLES`)
 
-Before inserting a customer into the database, the backend validates:
+Defined in `backend/middleware/checkPermission.js`:
 
-| Field | Rule |
-|---|---|
-| `customer_name` | Required, cannot be empty, max 150 characters |
-| `email` | Must match valid email format (x@x.x) |
-| `contact_phone` | Must be exactly 10 digits |
-
-Invalid input returns HTTP 400 with a clear error message
-instead of silently inserting bad data.
+| Permission | Allowed Roles | Scope |
+|---|---|---|
+| `VIEW_OPERATIONS`, `VIEW_ANALYTICS`, `MANAGE_PRODUCTS`, `MANAGE_ORDERS`, `MANAGE_INVOICES`, `RECORD_PAYMENT`, `MANAGE_SYSTEM`, `USE_AGENTS` | `owner`, `admin` | Wholesale Admin ERP, O2C fulfillment, invoicing, system settings |
+| `WEAVING_VIEW`, `WEAVING_PLAN_ORDER`, `WEAVING_ISSUE_MATERIAL`, `WEAVING_REPORT_PRODUCTION`, `WEAVING_RECEIVE_ROLL`, `WEAVING_INSPECT_QUALITY` | `owner`, `admin`, `staff` | Grey-fabric manufacturing operations (blocked for `dealer` & `user`) |
+| `WEAVING_MASTER_MANAGE`, `WEAVING_APPROVE_EXCEPTION` | `owner`, `admin` | Yarn/construction/loom masters, stock adjustments, quarantine overrides, shift corrections, cost entries, org weaving policy |
+| `VIEW_QUOTATIONS`, `CREATE_QUOTATION`, `USE_DEALER_AGENT` | `owner`, `admin`, `staff`, `dealer`, `user` | Quotation creation/viewing & scoped dealer AI assistant |
 
 ---
 
-## 3. Item Sanitization on `/api/create-quotation`
+## 3. Audit Logging & Financial Safeguards
 
-Before creating a quotation, each item is validated:
-
-- `product_id` must be a positive integer
-- `quantity` must be greater than 0
-- `quantity` cannot exceed 100,000 (prevents absurd entries)
-
-This prevents malicious or accidental data like
-`product_id: -99` or `quantity: -500` from reaching the database.
-
----
-
-## 4. Parameterized Queries — SQL Injection Prevention
-
-All SQL statements use `?` placeholders instead of string concatenation:
-
-```js
-// Safe — parameterized
-conn.query("SELECT * FROM products WHERE product_id = ?", [id]);
-
-// Unsafe — never done in this project
-conn.query("SELECT * FROM products WHERE product_id = " + id);
-```
-
-This prevents SQL injection attacks where a malicious user could
-manipulate the query by passing values like `1 OR 1=1`.
-
----
-
-## 5. Transaction Rollback on Failure
-
-When creating a quotation, a database transaction is used.
-If any step fails (e.g. invalid product ID mid-way), the entire
-operation is rolled back — no partial data is saved.
-
-```js
-await conn.beginTransaction();
-// ... insert quotation + items ...
-await conn.commit();    // only if ALL steps succeed
-
-// On error:
-await conn.rollback();  // undo everything
-```
-
-This ensures **atomicity** — the database is never left in a
-half-written state.
+- **`audit_logs` (`auditService.js`):** Captures `organization_id`, `user_id`, `username`, `action`, `resource_type`, `resource_id`, structured JSON `details`, and client IP on consequential events across O2C (`quotation.status.*`, `invoice.credit_note.issue`, `invoice.payment.record`, SaaS team/org mutations) and Weaving (`weaving.yarn.*`, `weaving.order.*`, `weaving.beam.*`, `weaving.shift.*`, `weaving.roll.*`, `weaving.cost_entry.*`, `weaving.config.update`).
+- **Immutability:** Posted `yarn_movements`, `weaving_shift_entries`, and `weaving_roll_inspections` are append-only; corrections are recorded as explicit corrective or reinspection entries referencing prior IDs.
+- **No Trust in Client Calculations:** Stock balances, margins, GST/VAT totals, planned vs actual yarn costs, and order transitions are always computed and enforced server-side and verified by database constraints/triggers.

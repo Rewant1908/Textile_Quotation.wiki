@@ -1,154 +1,48 @@
-# Node JS — Backend Architecture
+# Node.js Backend Architecture, Services & REST API Reference
 
-This page explains how the backend of the Textile Quotation System is built and why each decision was made.
-
----
-
-## What is Node.js?
-
-Node.js is a JavaScript runtime that allows JavaScript to run on the server side — outside the browser. It is used here to build the backend API that connects the frontend to the MariaDB database.
+Built on **Node.js ESM** and **Express 5** (`backend/server.js`), following a thin-route / shared-domain-service architecture.
 
 ---
 
-## What is Express.js?
+## 1. Middleware Pipeline
 
-Express is a lightweight framework built on top of Node.js that makes it easy to create API endpoints. Without Express, setting up routes and handling HTTP requests would require much more code.
-
----
-
-## Project Entry Point — `server.js`
-
-When you run `npm start`, Node.js executes `server.js`. This file:
-- Creates the Express app
-- Registers all middleware
-- Defines all 5 API endpoints
-- Starts listening on port 5000
+1. **Security & Parsing:** `helmet`, strict CORS whitelist, `express.json()`, Pino HTTP request logging.
+2. **Tenant Context (`backend/middleware/tenantMiddleware.js`):** Extracts `org_id`, `user_id`, `role`, and `username` from verified JWTs and executes downstream handlers inside `runWithTenant(...)` (`AsyncLocalStorage` in `backend/tenantContext.js`).
+3. **Authorization (`backend/middleware/checkPermission.js`):** Enforces `PERMISSION_ROLES` across roles (`owner`, `admin`, `staff`, `dealer`, `user`).
+4. **Rate Limiting & Quotas:** `tenantRateLimiter` + monthly AI usage metering (`usageMeterService.js`).
 
 ---
 
-## Middleware
-```js
-app.use(cors());
-app.use(express.json());
-```
+## 2. Domain Services (`backend/services/`)
 
-| Middleware | Purpose |
+| Module | Responsibility |
 |---|---|
-| `cors()` | Allows the frontend (running on a different port) to call the backend API |
-| `express.json()` | Parses incoming JSON request bodies so we can read `req.body` |
+| `orderToCashService.js` | `assertAndLockThanQuantities`, `createQuotationTransactional`, `transitionQuotationStatus`, `ensureOrderForQuotation`, `createInvoiceForSource`, `recordPaymentOnInvoice`, `checkRetailerCredit`, `getOrgBillingConfig` |
+| `weaving/weavingMasterService.js` | Yarn specs, PO/opening yarn lot receipts, lot QC updates, versioned fabric constructions, looms, defect codes, per-org weaving policies |
+| `weaving/weavingStockService.js` | Row-locked (`FOR UPDATE`) yarn issue, return, authorized adjustment, idempotency protection, bidirectional lot traceability |
+| `weaving/weavingProductionService.js` | Order lifecycle state transitions, loom conflict guards, warp beam single-active-run lock, immutable shift entries + corrections, queue overview |
+| `weaving/weavingRollQcService.js` | Grey roll receipts, immutable QC inspection history, policy-gated `thans` sync, `computeOrderCosting` |
+| `cacheInvalidation.js` | Post-commit `invalidatePortalCaches(orgId)` flushing tenant `thans`, `dashboard`, and `analytics` keys |
+| `auditService.js` | Structured `recordAudit` & `auditFromReq` persistence into `audit_logs` |
+| `saasBillingService.js` | SaaS plans, quota checks, billing invoices & Khalti verification |
+| `whatsappService.js` | Per-tenant Meta WhatsApp Cloud API notification templates & webhook handling |
 
 ---
 
-## Database Connection — `db.js`
-```js
-const pool = createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASS,
-    database: process.env.DB_NAME,
-    connectionLimit: 5
-});
-```
+## 3. REST API Route Map
 
-A **connection pool** is used instead of a single connection. This means up to 5 database connections are kept open and reused — much more efficient than opening and closing a new connection for every request.
-
-Credentials are loaded from `.env` using `dotenv` — never hardcoded in the source code.
-
----
-
-## Why ES Modules?
-```json
-"type": "module"
-```
-
-This is set in `package.json` so we can use `import/export` syntax instead of the older `require()` syntax. See the [ES Modules](ES-Modules-and-Vite-Framework) wiki page for full explanation.
-
----
-
-## API Endpoints
-
-### 1. GET `/api/products`
-
-Fetches all products from the catalogue.
-```js
-const rows = await conn.query(
-    "SELECT product_id, product_name, category, base_price FROM products"
-);
-```
-
-Simple SELECT query — no filtering needed since the frontend needs the full product list.
-
----
-
-### 2. POST `/api/enquiry`
-
-Registers a new customer.
-```js
-const result = await conn.query(
-    `INSERT INTO customers (customer_name, contact_phone, email) VALUES (?, ?, ?)`,
-    [customer_name, contact_phone || null, email || null]
-);
-```
-
-`?` placeholders are used instead of string concatenation — this prevents **SQL Injection** attacks.
-
-`contact_phone || null` means if the frontend sends an empty string, it is stored as NULL in the database.
-
----
-
-### 3. POST `/api/create-quotation`
-
-The most complex endpoint — creates a quotation with multiple items using a **database transaction**.
-```js
-await conn.beginTransaction();
-// insert quotation header
-// loop through items and insert each one
-await conn.commit();
-```
-
-**Why a transaction?**
-If the quotation header inserts successfully but one item fails, without a transaction the database would be left in a broken state — a quotation with missing items. With `beginTransaction` and `commit`, either everything saves or nothing saves. If anything fails, `rollback` undoes all changes.
-
----
-
-### 4. GET `/api/quotations`
-
-Fetches all quotations with customer details and grand total including GST.
-```js
-ROUND(q.total_amount * 1.18, 2) AS grand_total
-```
-
-GST of 18% is calculated in the SQL query itself using `* 1.18` — no need to calculate it in JavaScript.
-
----
-
-### 5. GET `/api/quotations/:id`
-
-Fetches a single quotation with all its line items.
-
-`:id` is a route parameter — e.g. `/api/quotations/3` fetches quotation number 3.
-
-Two queries run:
-1. Quotation header with customer details and GST breakdown
-2. All line items with `line_total = quantity × unit_price_at_time`
-
----
-
-## Error Handling
-
-Every endpoint follows this pattern:
-```js
-let conn;
-try {
-    conn = await pool.getConnection();
-    // run queries
-} catch (err) {
-    res.status(500).json({ error: err.message });
-} finally {
-    if (conn) conn.release();
-}
-```
-
-- `try` — attempts the database operation
-- `catch` — if anything fails, returns a 500 error with the error message
-- `finally` — always releases the connection back to the pool, even if an error occurred
+| Mount Prefix | Router File | Key Endpoints |
+|---|---|---|
+| `/api/auth` & `/api/saas` | `routes/auth.js`, `routes/saas.js` | Org registration, login, team invitations, org switching, branding/billing settings, audit logs, JSON export, Super-Admin console |
+| `/api/products` | `routes/products.js` | Catalogue CRUD with HSN, MOQ, Bale Rate, Cut-Piece Rate |
+| `/api/suppliers` | `routes/suppliers.js` | Suppliers, Mill POs, Supplier Ledger & Payments |
+| `/api/bales` | `routes/bales.js` | Transactional PO-linked bale intake, breakdown into thans, Mill Bale Return + Debit Note |
+| `/api/operations`, `/api/thans`, `/api/inventory` | `routes/operations.js` | Live dashboard, roll search (`status='available'`), rack transfers, adjustments, clearance, cut-piece bundles, speed recalculation |
+| `/api/quotations` | `routes/quotations.js` | List/detail, ACID `POST /`, ACID `PATCH /:id/status` |
+| `/api/orders` | `routes/orders.js` | Order queue, from-quotation conversion, status updates, partial/full Bilty/LR dispatches |
+| `/api/invoices` | `routes/invoices.js` | Tax invoice CRUD, payment collection, sales return Credit Notes |
+| `/api/transactions` & `/api/retailers` | `routes/sales.js`, `routes/retailers.js` | Direct sales with `FOR UPDATE` + instant invoicing, retailer ledger & Auto-FIFO lump-sum payments |
+| `/api/dealers` | `routes/dealers.js` | Dealer cockpit KPIs, receivables aging, pending orders, ageing stock offers, dispatch status, invoice viewer |
+| `/api/weaving` | `routes/weaving.js` | `/overview`, `/config`, `/yarn-specs`, `/yarn-lots`, `/yarn-lots/:id/traceability`, `/constructions`, `/looms`, `/defect-codes`, `/yarn/issue|return|adjust`, `/yarn-movements`, `/orders`, `/orders/:id/transition|assign-loom|costing|cost-entries`, `/beams`, `/beams/:id/assign`, `/shifts`, `/rolls`, `/rolls/:id/inspect`, `/quality/analytics` |
+| `/api/analytics` | `routes/analytics.js` | Tax register, festival forecast, top retailers, margins, payment aging, monthly P&L |
+| `/api/agents`, `/api/whatsapp` | `routes/agents.js`, `routes/whatsapp.js` | SSE agent streams, session/memory management, WhatsApp Cloud webhook |

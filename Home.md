@@ -1,43 +1,30 @@
-# Textile Quotation System — Wiki
+# KT Impex Textile-Native ERP — Technical Wiki
 
-Welcome to the official wiki for the **Textile Quotation System**, a CSE250 – Database Management Systems project built for **KT Impex**, a textile import and export business.
-
-This wiki contains detailed documentation explaining every part of the project in depth.
+Welcome to the engineering documentation for **KT Impex ERP**, a multi-tenant **Textile Wholesale & Grey-Fabric Weaving ERP** built with Node.js (Express 5 ESM), MariaDB, Redis/BullMQ, React 19 + Vite 8, WhatsApp Cloud API, and a multi-agent AI coordinator.
 
 ---
 
-## Wiki Pages
+## Documentation Index
 
-| Page | What it covers |
+| Page | Coverage |
 |---|---|
-| [Installation](Installation) | Complete setup guide, package setup, troubleshooting |
-| [Database](Database) | Schema design, table explanations, column decisions, relationships |
-| [Node JS](Node-JS) | Backend architecture, Express, endpoints, transactions, error handling |
-| [ES Modules and Vite Framework](ES-Modules-and-Vite-Framework) | What ES modules are and why they are used in this project |
-| [SQL Queries and Joins](SQL-Queries-and-Joins) | All JOIN queries explained with SQL, breakdown tables, sample output, and schema relationships |
-| [Frontend — React & Vite](https://github.com/Rewant1908/CSE250-TextileQuotation/wiki/Frontend-%E2%80%94-React-&-Vite) | React components, fetch() flow, folder structure, component breakdown |
-| [Security](Security) | CORS, input validation, item sanitization, SQL injection prevention, transaction rollback |
+| **[Grey-Fabric Weaving ERP](Grey-Fabric-Weaving-ERP)** | Yarn specs & lots, versioned constructions, production order queue, warp beams, loom assignments, immutable shifts, grey roll QC, policy-gated `thans` sync, and explainable costing |
+| **[ACID & Cross-Portal Sync](ACID-and-Cross-Portal-Sync)** | MariaDB trigger invariants (`013_acid_constraints`), `FOR UPDATE` deterministic locking, pre-tax subtotal consistency, post-commit Redis invalidation, and `BroadcastChannel` live UI revalidation |
+| **[Order-to-Cash & Procurement](Order-to-Cash-and-Procurement)** | Purchase orders, factory bale intake -> than breakdown (`shade_lot`, `width_inches`, `shrinkage_pct`, `is_remnant`), mill debit notes, cut-piece bundles, quotations -> orders -> Bilty dispatch -> tax invoices -> Auto-FIFO payments & credit notes |
+| **[Database Architecture](Database)** | Full catalog of all **41 MariaDB tables**, versioned migrations (`001`–`013`), composite multi-tenant keys, triggers, and `CHECK` constraints |
+| **[Multi-Agent AI Coordinator](Multi-Agent-AI-Coordinator)** | Coordinator Boss, **13 specialist agents**, **77 tenant-scoped action/read tools**, Gemini + OpenAI/Groq tool runner, SSE streaming, confirmation gates, and persistent `agent_memories` |
+| **[Node.js API & Services](Node-JS)** | Express 5 middleware stack, domain services (`orderToCashService`, `weaving/*`, `auditService`, `saasBillingService`), and complete REST API endpoint reference |
+| **[Frontend — React & Vite](Frontend-%E2%80%94-React-&-Vite)** | Admin Portal (11 modules), Weaving workspace (7 sub-tabs), Dealer Cockpit, `TabErrorBoundary`, and `portalSync` hooks |
+| **[Security, RBAC & Multi-Tenancy](Security)** | `organization_id` isolation via `AsyncLocalStorage`, `PERMISSION_ROLES`, IDOR guards, SaaS billing/quota enforcement, and audit trails |
+| **[SQL Queries and Joins](SQL-Queries-and-Joins)** | Key analytical, ledger, inventory, and traceability SQL patterns used across the platform |
+| **[Installation & Operations](Installation)** | Local setup, environment variables, migrations, Redis/BullMQ worker, backups, tests (`29 suites / 133 tests`), and k6 smoke scripts |
 
 ---
 
-## Project Summary
+## Core System Numbers (Verified Codebase Inventory)
 
-The system replaces manual textile quotation methods with a web application that:
+- **Database:** 41 MariaDB tables across 13 applied migrations (`001_baseline` → `013_acid_constraints`)
+- **AI Tooling:** 77 registered tools across 13 domain specialists + Coordinator Boss
+- **Automated Verification:** 29 backend test suites / 133 passing tests + ESLint + Vite 8 production build
 
-1. Requires users to sign up and log in before accessing any feature
-2. Provides role-based dashboards — admin and registered user see completely different interfaces
-3. Registers customers via an enquiry form
-4. Maintains a product catalogue with base prices managed by the admin
-5. Generates multi-item quotations with GST calculated automatically, linked to the logged-in user
-6. Stores a price snapshot at time of quote so old quotations are never affected by price changes
-7. Allows admin to accept or decline quotations with a mandatory decline reason
-8. Shows each user only their own quotation history, with live status updates
-
----
-
-## Course Information
-
-- **Course**: CSE250 – Database Management Systems
-- **Business**: KT Impex (Textile Import & Export)
-- **Database**: kt_impex
-- **Repository**: [https://github.com/Rewant1908/CSE250-TextileQuotation](https://github.com/Rewant1908/CSE250-TextileQuotation)
+Repository: [https://github.com/Rewant1908/CSE250-TextileQuotation](https://github.com/Rewant1908/CSE250-TextileQuotation)

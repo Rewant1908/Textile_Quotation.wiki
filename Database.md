@@ -1,150 +1,44 @@
-# Database Design
+# Database Architecture (MariaDB — 41 Tables, Migrations `001`–`013`)
 
-This page explains every decision made in the database design of the Textile Quotation System.
-
----
-
-## Why MariaDB?
-
-MariaDB is a relational database — meaning data is stored in structured tables with defined relationships between them. It was chosen because:
-
-- It is open source and free
-- It is fully compatible with MySQL syntax
-- It works well with Node.js via the `mariadb` npm package
-- It supports transactions which are critical for quotation generation
+KT Impex uses a **shared-database, shared-schema multi-tenant MariaDB architecture** managed by an idempotent migration runner (`backend/migrations/runner.js`) with advisory `GET_LOCK` concurrency protection and `schema_migrations` tracking.
 
 ---
 
-## Database Name
-```
-kt_impex
-```
+## 1. Migration History
 
-
-Named after the business — KT Impex (textile import and export).
-
----
-
-## Tables
-
-### 1. `users`
-
-Stores all registered users of the system — both admin and regular business users.
-
-| Column | Data Type | Constraint | Why |
-|---|---|---|---|
-| `user_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each user |
-| `username` | VARCHAR(50) | NOT NULL, UNIQUE | Login identifier — must be unique |
-| `password` | VARCHAR(100) | NOT NULL | User's password |
-| `email` | VARCHAR(150) | NULL allowed | Email is optional |
-| `role` | ENUM('admin','user') | NOT NULL, DEFAULT 'user' | Controls what the user can access |
-| `created_at` | TIMESTAMP | DEFAULT NOW() | Automatically records when account was created |
-
-> `ENUM('admin','user')` ensures only valid roles can be assigned — prevents privilege escalation through invalid role values.
-
-> The admin account is seeded directly into the database with role `admin`. All signups through the application are assigned role `user` by default.
+| Migration | Purpose |
+|---|---|
+| `001_baseline.sql` | Core tables (`users`, `suppliers`, `customers`, `retailers`, `products`, `bales`, `thans`, `quotations`, `quotation_items`, `transactions`, `inventory_movements`, `orders`, `dispatches`, `invoices`, `payments`, `app_settings`, `password_resets`, `retailer_embeddings`) + triggers |
+| `002_agent_memories.sql` | `agent_memories` table for persistent DB-backed AI context |
+| `003_import_memory_files.js` | One-time migration of legacy local markdown agent memory files into `agent_memories` |
+| `004_multitenancy.js` | `organizations` and `organization_members`, `organization_id` added across all business tables, composite `(organization_id, ...)` unique indexes, multi-tenant triggers |
+| `005_erp_order_to_cash.js` | Extends `orders`, `dispatches`, `invoices`, `payments`, `retailers` (`credit_limit`, `credit_days`, `gst_vat_number`, `outstanding_balance`) |
+| `006_erp_textile_rolls.js` | Textile roll specs (`shade_lot`, `width_inches`, `shrinkage_pct`, `finish_type`, `is_remnant`) and product pricing tiers (`hsn_code`, `min_order_qty`, `bale_price`, `cut_price`) |
+| `007_erp_procurement_analytics.js` | `purchase_orders`, bale short-supply & mill debit-note fields, `original_selling_price`, `is_clearance` |
+| `008_erp_batch4_returns_bundles_payables.js` | `credit_notes`, partial dispatch fields on `orders`/`dispatches`, `cut_piece_bundles`, `supplier_payments` |
+| `009_saas_layer.js` | SaaS plan limits, `invoice_prefix`, branding `logo_url`, `usage_meters`, `organization_invitations` |
+| `010_scale_audit_whatsapp.js` | Immutable `audit_logs` table + per-tenant WhatsApp Cloud API config fields on `organizations` |
+| `011_saas_billing.js` | `saas_billing_invoices` and subscription billing support (Khalti / checkout records) |
+| `012_weaving_vertical.js` | Grey-fabric weaving schema (12 weaving tables) + `thans.stock_source` & `thans.weaving_roll_id` |
+| `013_acid_constraints.js` | Hardens `trg_quotation_accepted_stock_deduct` (strict stock/availability check + margin calculation) and adds `trg_quotation_lifecycle_guard` |
 
 ---
 
-### 2. `customers`
+## 2. Table Catalog (41 Tables)
 
-Stores every customer who submits an enquiry.
+### Multi-Tenant SaaS & Security (7 tables)
+`organizations`, `organization_members`, `organization_invitations`, `users`, `password_resets`, `usage_meters`, `saas_billing_invoices`, `audit_logs`, `app_settings`, `schema_migrations` *(plus `agent_memories` for AI memory)*
 
-| Column | Data Type | Constraint | Why |
-|---|---|---|---|
-| `customer_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each customer |
-| `customer_name` | VARCHAR(150) | NOT NULL | Every customer must have a name |
-| `contact_phone` | VARCHAR(20) | NULL allowed | Phone is optional |
-| `email` | VARCHAR(100) | NULL allowed | Email is optional |
+### Wholesale Trading & Order-to-Cash (19 tables)
+`suppliers`, `purchase_orders`, `bales`, `products`, `thans`, `cut_piece_bundles`, `inventory_movements`, `customers`, `retailers`, `retailer_embeddings`, `quotations`, `quotation_items`, `orders`, `dispatches`, `transactions`, `invoices`, `payments`, `credit_notes`, `supplier_payments`
 
-> `contact_phone` is VARCHAR not INT because phone numbers can start with 0 and may contain country codes like +91.
+### Grey-Fabric Weaving Vertical (12 tables)
+`yarn_specs`, `yarn_lots`, `yarn_movements`, `fabric_constructions`, `weaving_looms`, `weaving_defect_codes`, `weaving_production_orders`, `weaving_beams`, `weaving_shift_entries`, `weaving_cost_entries`, `weaving_grey_rolls`, `weaving_roll_inspections`
 
 ---
 
-### 3. `products`
+## 3. Key Multi-Tenant & Integrity Patterns
 
-Stores the textile product catalogue.
-
-| Column | Data Type | Constraint | Why |
-|---|---|---|---|
-| `product_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each product |
-| `product_name` | VARCHAR(150) | NOT NULL | Every product must have a name |
-| `category` | VARCHAR(50) | NOT NULL | Fabric category — Suiting, Shirting, Furnishing, Denim, Knitwear etc. |
-| `base_price` | DECIMAL(10,2) | NOT NULL | Price per metre, cannot be null |
-
-> `DECIMAL(10,2)` is used instead of FLOAT because FLOAT has rounding errors with money. DECIMAL stores exact values — critical for financial data.
-
----
-
-### 4. `quotations`
-
-Stores the quotation header — one row per quotation.
-
-| Column | Data Type | Constraint | Why |
-|---|---|---|---|
-| `quotation_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each quotation |
-| `customer_id` | INT | FOREIGN KEY → customers | Links quotation to a customer |
-| `user_id` | INT | FOREIGN KEY → users, NULL allowed | Links quotation to the logged-in user who raised it |
-| `total_amount` | DECIMAL(15,2) | DEFAULT 0.00 | Sum of all line items |
-| `status` | ENUM('pending','accepted','declined') | NOT NULL, DEFAULT 'pending' | Tracks admin decision on the quotation |
-| `decline_reason` | VARCHAR(500) | NULL allowed | Admin's explanation when a quotation is declined |
-| `created_at` | TIMESTAMP | DEFAULT NOW() | Automatically records when quotation was created |
-
-> `FOREIGN KEY` on `customer_id` ensures you cannot create a quotation for a customer that does not exist — enforces referential integrity.
-
-> `user_id` links each quotation to the user who raised it. This is what enables scoped history — users only see quotations where `user_id` matches their own.
-
-> `status` defaults to `pending` on creation. Admin can update it to `accepted` or `declined`. This drives the approval workflow.
-
-> `decline_reason` is only populated when status is set to `declined`. It is shown to the user in their quotation history so they understand why the request was rejected.
-
----
-
-### 5. `quotation_items`
-
-Junction table that links quotations to products. One quotation can have many products.
-
-| Column | Data Type | Constraint | Why |
-|---|---|---|---|
-| `item_id` | INT | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for each line item |
-| `quotation_id` | INT | FOREIGN KEY → quotations | Links item to its quotation |
-| `product_id` | INT | FOREIGN KEY → products | Links item to its product |
-| `quantity` | DECIMAL(10,2) | NULL allowed | Quantity in metres — decimal because fabric is measured in fractions |
-| `unit_price_at_time` | DECIMAL(10,2) | NULL allowed | Price snapshot at time of quote |
-
-> `unit_price_at_time` is the most important design decision. It copies the product's base price at the time the quotation is created. This means if a product price changes in the future, old quotations are not affected — which is critical for billing accuracy.
-
----
-
-## Relationships
-```
-users (1) ──── (many) quotations
-customers (1) ──── (many) quotations (1) ──── (many) quotation_items (many) ──── (1) products
-
-```
-
-
-- One user can raise many quotations
-- One customer can have many quotations
-- One quotation can have many quotation items
-- Each quotation item belongs to one product
-- `quotation_items` is a junction table resolving the many-to-many relationship between quotations and products
-
----
-
-## Indexes
-
-```sql
-INDEX customer_id ON quotations
-INDEX user_id ON quotations
-INDEX quotation_id ON quotation_items
-INDEX product_id ON quotation_items
-```
-
-Indexes are added on all foreign key columns to speed up JOIN queries when fetching quotation details.
-
----
-
-## ERD
-
-![ERD](https://raw.githubusercontent.com/Rewant1908/CSE250-TextileQuotation/main/database/erd.png)
+- **Composite Tenant Uniqueness:** Business codes (`uq_org_than_code`, `uq_org_quotation_number`, `uq_org_yarn_spec_code`, `uq_org_yarn_lot_code`, `uq_org_const_ver`, `uq_org_loom_code`, `uq_org_wpo_number`, `uq_org_beam_code`, `uq_org_grey_roll_code`, `uq_org_yarn_idem`) are scoped by `(organization_id, ...)` so independent mills/traders can reuse natural document numbering safely.
+- **`thans` Stock Origin Bridge:** `thans.stock_source` (`'trader_bale' | 'weaving_grey'`) and `thans.weaving_roll_id` unify trader bale rolls and QC-accepted mill output in downstream quotations and sales without polluting trader metrics with uninspected grey WIP.
+- **Database Triggers (`001`, `004`, `013`):** Compute transaction margins (`trg_transaction_margin_before_insert`), classify dead/slow/medium/fast stock speeds (`trg_update_movement_speed_after_stock_out`), enforce strict stock/availability on quotation acceptance (`trg_quotation_accepted_stock_deduct`), and lock quotation lifecycle invariants (`trg_quotation_lifecycle_guard`).
