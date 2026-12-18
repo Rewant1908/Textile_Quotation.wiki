@@ -29,7 +29,8 @@ The SPA lives under `frontend/src/` and serves distinct role-gated workspaces fr
 
 ---
 
-## 3. Live Cross-Portal Synchronization (`frontend/src/utils/portalSync.js`)
+## 3. Same-Browser Portal Synchronization (`frontend/src/utils/portalSync.js`)
 
-- `frontend/src/api.js` attaches JWT headers, handles `401` session expiration, and automatically calls `broadcastErpSync()` on every successful mutating API request (`POST`/`PUT`/`PATCH`/`DELETE`) or `409 Conflict`.
-- `useLiveSync(refreshFn)` subscribes to cross-tab `BroadcastChannel('kt_impex_erp_sync')`, same-window `kt:erp-sync` events, `window.focus`, and `document.visibilitychange` so Dealer and Admin screens immediately reflect DB changes without manual reloads.
+- Cross-device consistency is enforced by the backend database/API (`FOR UPDATE` row locks, triggers, and post-commit cache invalidation), not server push.
+- `frontend/src/api.js` attaches JWT headers, handles `401` session expiration, and calls `broadcastErpSync()` on mutating API responses (`POST`/`PUT`/`PATCH`/`DELETE`) or `409 Conflict`.
+- `useLiveSync(refreshFn)` subscribes to same-browser-tab `BroadcastChannel('kt_impex_erp_sync')`, same-window `kt:erp-sync` events, `window.focus`, and `document.visibilitychange` so open tabs in the same browser re-fetch updated server state automatically.

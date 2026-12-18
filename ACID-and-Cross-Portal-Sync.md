@@ -44,6 +44,7 @@ Application bugs or concurrent external SQL sessions cannot bypass integrity rul
 
 1. **Post-Commit Redis Invalidation (`backend/services/cacheInvalidation.js`):**
    - `invalidatePortalCaches(orgId)` flushes `t:{orgId}:thans:*`, `thans:*`, `t:{orgId}:dashboard`, `dashboard`, `t:{orgId}:analytics:*`, and `analytics:*` strictly **after `conn.commit()`**, preventing stale reads across portals without ever flushing mid-transaction.
-2. **Cross-Tab Browser Revalidation (`frontend/src/utils/portalSync.js`):**
-   - Axios response interceptor in `frontend/src/api.js` calls `broadcastErpSync()` on every successful `POST`/`PUT`/`PATCH`/`DELETE` or `409 Conflict` (via `BroadcastChannel('kt_impex_erp_sync')` + `kt:erp-sync` `CustomEvent`).
-   - `useLiveSync(refreshFn)` automatically re-fetches fresh DB state across open Dealer (`DealerDashboard`, `DealerPendingOrders`, `DealerReceivables`, `DealerAgeingStock`, `DealerDispatches`, `QuotationForm`) and Admin (`QuotationHistory`, `SaleRecorder`, `OperationsDashboard`, `WeavingDashboard`) views on cross-tab mutations, window `focus`, and tab visibility changes.
+2. **Same-Browser-Tab UI Revalidation (`frontend/src/utils/portalSync.js`):**
+   - Cross-device consistency comes from the database & API (row locking, triggers, post-commit cache invalidation, and `409 Conflict` rejections rather than server-initiated WebSocket/SSE live push).
+   - For tabs within the same browser, the Axios response interceptor in `frontend/src/api.js` calls `broadcastErpSync()` on every successful mutating request (`POST`/`PUT`/`PATCH`/`DELETE`) or `409 Conflict` via `BroadcastChannel('kt_impex_erp_sync')` + `kt:erp-sync`.
+   - `useLiveSync(refreshFn)` re-fetches fresh DB state across open Dealer and Admin tabs in the same browser as well as on window `focus` and `visibilitychange`.
